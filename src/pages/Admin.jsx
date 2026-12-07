@@ -49,23 +49,21 @@ export default function Admin() {
     const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     if (lines.length === 0) return { rows: [], errors: ["File is empty"] };
     const rows = []; const errors = [];
-    // Skip header if it contains "name" or "admission"
     let start = 0;
     if (lines[0].toLowerCase().includes("name") || lines[0].toLowerCase().includes("admission")) start = 1;
     lines.slice(start).forEach((line, idx) => {
-      // Simple CSV split handling quotes
       const parts = line.match(/(".*?"|[^",]+)(?=\s*,|\s*$)/g)?.map(p => p.replace(/^"|"$/g, "").trim()) || [];
       const lineNo = idx + start + 1;
       if (parts.length < 3) { errors.push(`Line ${lineNo}: Need Name, Admission, DOB - skipped`); return; }
       const [fullName, admissionNo, dobVal, className] = parts;
-      // Validate DOB format YYYY-MM-DD
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dobVal)) { errors.push(`Line ${lineNo} (${fullName}): DOB must be YYYY-MM-DD, got "${dobVal}"`); return; }
       if (!admissionNo) { errors.push(`Line ${lineNo}: Missing Admission No.`); return; }
       rows.push({ name: fullName, admissionNo: admissionNo.toUpperCase(), dob: dobVal, className: className || "Form 4A" });
     });
     return { rows, errors };
   };
-const handleFile = (e) => {
+
+  const handleFile = (e) => {
     const file = e.target.files[0];
     if (!file) return;
     setCsvFileName(file.name);
@@ -129,9 +127,7 @@ const handleFile = (e) => {
         <div className="flex items-center gap-3"><div className="w-10 h-10 bg-white rounded-full flex items-center justify-center font-black text-blue-900">A</div><div className="flex-1"><p className="text-white font-bold text-sm">Admin</p><p className="text-blue-300 text-xs">ADMIN001</p></div><button onClick={() => { logout(); navigate("/"); }} className="bg-red-500 text-white text-xs font-bold px-3 py-2 rounded-lg">Logout</button></div>
       </div>
     </div>
-  );
-
-return (
+  );return (
     <div className="min-h-screen bg-slate-100 flex">
       <aside className="hidden lg:block w-[300px] shrink-0 bg-blue-900 fixed inset-y-0 left-0 z-20 shadow-2xl">{SidebarContent}</aside>
       {sidebarOpen && (<div className="fixed inset-0 z-50 lg:hidden"><div className="absolute inset-0 bg-black/50" onClick={() => setSidebarOpen(false)}></div><aside className="absolute left-0 top-0 bottom-0 w-[85%] max-w-[320px] bg-blue-900 shadow-2xl">{SidebarContent}</aside></div>)}
@@ -199,9 +195,8 @@ return (
             </>
           )}
 
-    {tab === "register" && (
+          {tab === "register" && (
             <div className="grid lg:grid-cols-2 gap-4 items-start">
-              {/* MANUAL */}
               <div className="bg-white rounded-2xl p-5 shadow border">
                 <h2 className="font-black text-blue-900 text-lg">➕ Register One Voter</h2><p className="text-xs text-slate-500 mt-1">Fill and submit. Voter can login instantly.</p>
                 <label className="block text-xs font-bold mt-4">FULL NAME</label><input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. John Mushi" className="w-full border rounded-xl p-3 mt-1" />
@@ -212,27 +207,21 @@ return (
                 <button onClick={handleManual} className="w-full bg-blue-900 text-white py-3.5 rounded-xl font-bold mt-5">Register Voter →</button>
               </div>
 
-              {/* CSV BULK - NEW */}
               <div className="bg-white rounded-2xl p-5 shadow border">
                 <h2 className="font-black text-blue-900 text-lg">📄 Bulk Register via CSV</h2>
                 <p className="text-xs text-slate-500 mt-1">3 steps: Download → Fill offline → Upload</p>
-
                 <div className="space-y-3 mt-4">
                   <div className="flex gap-3 items-start"><span className="w-7 h-7 bg-blue-900 text-white rounded-full flex items-center justify-center font-black text-sm shrink-0">1</span><div className="flex-1"><p className="font-bold text-sm">Download Template</p><p className="text-xs text-slate-500">CSV file with correct columns + 2 example rows.</p><button onClick={downloadTemplate} className="w-full bg-blue-900 text-white py-3 rounded-xl font-bold text-sm mt-2">⬇️ Download CSV Template</button></div></div>
-
                   <div className="flex gap-3 items-start"><span className="w-7 h-7 bg-blue-900 text-white rounded-full flex items-center justify-center font-black text-sm shrink-0">2</span><div className="flex-1"><p className="font-bold text-sm">Fill Offline</p><p className="text-xs text-slate-500 leading-relaxed">Open in Excel / Google Sheets / WPS. Delete example rows, add your students. Columns: <b>Full Name, Admission Number, Date of Birth (YYYY-MM-DD), Class</b>. Save as CSV.</p></div></div>
-
                   <div className="flex gap-3 items-start"><span className="w-7 h-7 bg-green-600 text-white rounded-full flex items-center justify-center font-black text-sm shrink-0">3</span><div className="flex-1"><p className="font-bold text-sm">Upload Filled CSV</p>
                     <input ref={fileRef} type="file" accept=".csv" onChange={handleFile} className="hidden" />
                     <button onClick={() => fileRef.current.click()} className="w-full border-2 border-dashed border-slate-300 py-4 rounded-xl font-bold text-sm mt-2 bg-slate-50">📁 {csvFileName ? csvFileName : "Tap to Choose CSV File"}</button>
                     <p className="text-[11px] text-slate-400 mt-1">Only .csv files. Max ~500 voters per upload.</p>
                   </div></div>
                 </div>
-
                 {csvErrors.length > 0 && (
                   <div className="bg-red-50 border border-red-100 rounded-xl p-3 mt-4 text-xs text-red-700 space-y-1"><b>⚠️ {csvErrors.length} rows had errors (skipped):</b>{csvErrors.slice(0,5).map((e,i)=><p key={i}>• {e}</p>)}{csvErrors.length>5 && <p>• ... and {csvErrors.length-5} more</p>}</div>
                 )}
-
                 {csvRows.length > 0 && (
                   <div className="mt-4">
                     <div className="flex justify-between items-center"><h3 className="font-bold text-sm">👀 Preview ({csvRows.length} voters)</h3><button onClick={()=>{setCsvRows([]); setCsvFileName(""); if(fileRef.current) fileRef.current.value="";}} className="text-red-500 text-xs font-bold">Clear</button></div>
@@ -248,9 +237,7 @@ return (
             </div>
           )}
         </div>
-      </main>
-
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t shadow-[0_-4px_20px_rgba(0,0,0,0.08)] z-20">
+      </main><nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t shadow-[0_-4px_20px_rgba(0,0,0,0.08)] z-20">
         <div className="grid grid-cols-4">
           {[{id:"dashboard",icon:"📊",l:"Home"},{id:"voters",icon:"👥",l:"Voters"},{id:"register",icon:"➕",l:"Add"},{id:"results",icon:"🏆",l:"Results"}].map(m => (
             <button key={m.id} onClick={() => { if(m.id==="results") navigate("/results"); else setTab(m.id); }} className={`py-2.5 flex flex-col items-center gap-0.5 ${tab===m.id ? "text-blue-900" : "text-slate-400"}`}>

@@ -1,132 +1,104 @@
-const VOTERS_KEY = 'songea_voters_V2'
-const VOTES_KEY = 'songea_votes_V2'
-const SESSION_KEY = 'songea_session_V2'
-const CAND_KEY = 'songea_candidates_V2'
+// Songea Boys - storage.js
+const VOTERS_KEY = "sb_voters";
+const CANDIDATES_KEY = "sb_candidates";
+const VOTES_KEY = "sb_votes";
+const CLOSED_KEY = "sb_closed";
+const SESSION_KEY = "sb_session";
 
-const demoVoters = [
-  { admissionNo: 'SB/2023/001', name: 'Baraka Mushi', dob: '2008-05-12', className: 'Form 4A', hasVoted: false },
-  { admissionNo: 'SB/2023/045', name: 'Juma Komba', dob: '2008-09-03', className: 'Form 4B', hasVoted: false },
-  { admissionNo: 'SB/2024/112', name: 'Elia Mwalongo', dob: '2009-01-20', className: 'Form 3A', hasVoted: false },
-  { admissionNo: 'SB/2024/098', name: 'Neema Mwenda', dob: '2009-04-15', className: 'Form 3C', hasVoted: false },
-  { admissionNo: 'ADMIN001', name: 'Election Admin', dob: '2000-01-01', className: 'Staff', hasVoted: false, isAdmin: true },
-]
+const load = (k, def) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch { return def; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
-const demoCandidates = [
-  { id: 'c1', name: 'Daniel Sanga', position: 'President', className: 'Form 4A', party: 'Unity Party', symbol: '🦁', manifesto: 'Better food, more sports, and clean dorms.', votes: 0 },
-  { id: 'c2', name: 'Amina Juma', position: 'President', className: 'Form 4B', party: 'Progress Party', symbol: '🌟', manifesto: 'More library books, WiFi in study hall, and fair rules.', votes: 0 },
-  { id: 'c3', name: 'Kelvin Mrema', position: 'Vice President', className: 'Form 3A', party: 'Unity Party', symbol: '🦁', manifesto: 'Help every student be heard.', votes: 0 },
-  { id: 'c4', name: 'Grace Lyimo', position: 'Vice President', className: 'Form 3B', party: 'Progress Party', symbol: '🌟', manifesto: 'Discipline with respect.', votes: 0 },
-]
+const DEFAULT_CANDIDATES = [
+  { id: "c1", name: "Baraka Mushi", party: "Chama Cha Maendeleo", symbol: "🦁", position: "Head Prefect" },
+  { id: "c2", name: "Neema John", party: "Umoja Party", symbol: "🌟", position: "Head Prefect" },
+  { id: "c3", name: "David Paulo", party: "Wanafunzi Kwanza", symbol: "🦅", position: "Head Prefect" },
+  { id: "c4", name: "Grace Ayo", party: "Tumaini Party", symbol: "🌹", position: "Head Prefect" },
+];
+const DEFAULT_VOTERS = [
+  { name: "Test Student", admissionNo: "SB/2024/001", dob: "2008-09-03", className: "Form 4A", form: "Form 4A", hasVoted: false },
+  { name: "Demo Voter", admissionNo: "SB/2024/002", dob: "2009-01-15", className: "Form 4B", form: "Form 4B", hasVoted: false },
+];
 
 export function initData() {
-  if (!localStorage.getItem(VOTERS_KEY)) localStorage.setItem(VOTERS_KEY, JSON.stringify(demoVoters))
-  if (!localStorage.getItem(CAND_KEY)) localStorage.setItem(CAND_KEY, JSON.stringify(demoCandidates))
-  if (!localStorage.getItem(VOTES_KEY)) localStorage.setItem(VOTES_KEY, JSON.stringify([]))
+  if (!localStorage.getItem(CANDIDATES_KEY)) save(CANDIDATES_KEY, DEFAULT_CANDIDATES);
+  if (!localStorage.getItem(VOTERS_KEY)) save(VOTERS_KEY, DEFAULT_VOTERS);
+  if (!localStorage.getItem(VOTES_KEY)) save(VOTES_KEY, []);
+  if (localStorage.getItem(CLOSED_KEY) === null) localStorage.setItem(CLOSED_KEY, "false");
 }
-
-export function getVoters() { return JSON.parse(localStorage.getItem(VOTERS_KEY) || '[]') }
-export function getCandidates() { return JSON.parse(localStorage.getItem(CAND_KEY) || '[]') }
-export function getVotes() { return JSON.parse(localStorage.getItem(VOTES_KEY) || '[]') }
-
+export function getVoters() { return load(VOTERS_KEY, []); }
+export function getCandidates() { const c = load(CANDIDATES_KEY, []); return c.length ? c : DEFAULT_CANDIDATES; }
+export function getVotes() { return load(VOTES_KEY, []); }
+export function getSession() {
+  try {
+    const s = localStorage.getItem(SESSION_KEY);
+    if (s) return JSON.parse(s);
+    if (localStorage.getItem("sb_admin") === "true" || localStorage.getItem("isAdmin") === "true") return { isAdmin: true, name: "Admin", admissionNo: "ADMIN001" };
+  } catch {}
+  return null;
+}
+export function setSession(s) { save(SESSION_KEY, s); }
+export function logout() { localStorage.removeItem(SESSION_KEY); localStorage.removeItem("sb_admin"); localStorage.removeItem("isAdmin"); }
 export function loginVoter(admissionNo, dob) {
-  const voters = getVoters()
-  console.log('Trying login:', admissionNo, dob, 'Voters:', voters)
-  const voter = voters.find(v => v.admissionNo.toLowerCase() === admissionNo.toLowerCase().trim() && v.dob === dob.trim())
-  if (!voter) return null
-  localStorage.setItem(SESSION_KEY, JSON.stringify(voter))
-  return voter
+  const v = getVoters().find(x => x.admissionNo.toUpperCase() === admissionNo.trim().toUpperCase() && x.dob === dob);
+  if (!v) return null;
+  const s = { ...v, isAdmin: false };
+  setSession(s); return s;
 }
-
-export function getSession() { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null') }
-export function logout() { localStorage.removeItem(SESSION_KEY) }
-
-export function castVote(voterAdmissionNo, candidateId) {
-  const voters = getVoters()
-  const voter = voters.find(v => v.admissionNo === voterAdmissionNo)
-  if (!voter) return { success: false, msg: 'Voter not found' }
-  if (voter.hasVoted) return { success: false, msg: 'You already voted' }
-  voter.hasVoted = true
-  localStorage.setItem(VOTERS_KEY, JSON.stringify(voters))
-  const candidates = getCandidates()
-  const cand = candidates.find(c => c.id === candidateId)
-  if (cand) cand.votes += 1
-  localStorage.setItem(CAND_KEY, JSON.stringify(candidates))
-  const votes = getVotes()
-  const receipt = { id: 'VOTE-' + Date.now().toString().slice(-6), voterName: voter.name, admissionNo: voter.admissionNo, candidateName: cand?.name, position: cand?.position, time: new Date().toLocaleString() }
-  votes.push(receipt)
-  localStorage.setItem(VOTES_KEY, JSON.stringify(votes))
-  localStorage.setItem('songea_last_receipt_V2', JSON.stringify(receipt))
-  return { success: true, receipt }
+export function getVoterByAdmission(admissionNo) {
+  return getVoters().find(v => v.admissionNo.toUpperCase() === (admissionNo||"").trim().toUpperCase()) || null;
 }
-
-export function getResults() {
-  const candidates = getCandidates()
-  const votes = getVotes()
-  const voters = getVoters()
-  const totalVotes = votes.length
-  const totalVoters = voters.filter(v => !v.isAdmin).length
-  const votedCount = voters.filter(v => v.hasVoted && !v.isAdmin).length
-  const results = candidates.map(c => ({
-    ...c,
-    percentage: totalVotes > 0 ? Math.round((c.votes / totalVotes) * 100) : 0
-  }))
-  return { results, totalVotes, totalVoters, votedCount, turnout: totalVoters > 0 ? Math.round((votedCount / totalVoters) * 100) : 0 }
-}
-
-export function isElectionClosed() {
-  return localStorage.getItem('songea_election_closed_V2') === 'true'
-}
-
-export function getElectionStats() {
-  return getResults()
-}
-
-export function resetElection() {
-  localStorage.removeItem(VOTERS_KEY)
-  localStorage.removeItem(VOTES_KEY)
-  localStorage.removeItem(CAND_KEY)
-  localStorage.removeItem(SESSION_KEY)
-  localStorage.removeItem('songea_last_receipt_V2')
-  initData()
-}
-
-export function closeElection() {
-  localStorage.setItem('songea_election_closed_V2', 'true')
-  return true
-}
-
-export function openElection() {
-  localStorage.setItem('songea_election_closed_V2', 'false')
-  return false
-}
-
-// --- VOTER REGISTRATION (Admin) ---
-export function addVoter(newVoter) {
+export function addVoter({ name, admissionNo, dob, className, form }) {
   const voters = getVoters();
-  if (voters.find(v => v.admissionNo === newVoter.admissionNo.toUpperCase().trim())) {
-    return { success: false, msg: "Admission No. already exists!" };
-  }
-  voters.push({ ...newVoter, admissionNo: newVoter.admissionNo.toUpperCase().trim(), hasVoted: false, isAdmin: false });
-  localStorage.setItem(VOTERS_KEY, JSON.stringify(voters));
+  const adm = admissionNo.trim().toUpperCase();
+  if (voters.some(v => v.admissionNo.toUpperCase() === adm)) return { success: false, msg: `❌ ${adm} already exists!` };
+  voters.push({ name, admissionNo: adm, dob, className: className || form || "Form 4A", form: form || className || "Form 4A", hasVoted: false });
+  save(VOTERS_KEY, voters);
   return { success: true };
 }
-
-export function bulkAddVoters(list) {
-  const voters = getVoters();
-  let added = 0, skipped = 0;
-  list.forEach(v => {
-    const adm = v.admissionNo.toUpperCase().trim();
-    if (!voters.find(x => x.admissionNo === adm)) {
-      voters.push({ ...v, admissionNo: adm, hasVoted: false, isAdmin: false });
-      added++;
-    } else skipped++;
-  });
-  localStorage.setItem(VOTERS_KEY, JSON.stringify(voters));
+export function bulkAddVoters(rows) {
+  const voters = getVoters(); let added = 0, skipped = 0;
+  for (const r of rows) {
+    const adm = (r.admissionNo || "").trim().toUpperCase();
+    if (!adm || voters.some(v => v.admissionNo.toUpperCase() === adm)) { skipped++; continue; }
+    voters.push({ name: r.name, admissionNo: adm, dob: r.dob, className: r.className || r.form || "Form 4A", form: r.form || r.className || "Form 4A", hasVoted: false });
+    added++;
+  }
+  save(VOTERS_KEY, voters);
   return { added, skipped };
 }
-
 export function deleteVoter(admissionNo) {
-  let voters = getVoters();
-  voters = voters.filter(v => v.admissionNo !== admissionNo);
-  localStorage.setItem(VOTERS_KEY, JSON.stringify(voters));
+  const id = String(admissionNo);
+  save(VOTERS_KEY, getVoters().filter(v => v.admissionNo !== id && v.id !== id));
 }
+export function getResults() {
+  const voters = getVoters(); const candidates = getCandidates(); const votes = getVotes();
+  const totalVotes = votes.length;
+  const results = candidates.map(c => {
+    const count = votes.filter(v => v.candidateId === c.id || v.candidateId === c.name).length;
+    return { ...c, votes: count, percentage: totalVotes ? Math.round((count / totalVotes) * 100) : 0 };
+  });
+  const votedCount = voters.filter(v => v.hasVoted).length;
+  const turnout = voters.length ? Math.round((votedCount / voters.length) * 100) : 0;
+  return { totalVotes, turnout, results, voters, candidates, votes };
+}
+export function isElectionClosed() { return localStorage.getItem(CLOSED_KEY) === "true"; }
+export function closeElection() { localStorage.setItem(CLOSED_KEY, "true"); }
+export function openElection() { localStorage.setItem(CLOSED_KEY, "false"); }
+export function resetElection() {
+  save(VOTES_KEY, []);
+  save(VOTERS_KEY, getVoters().map(v => ({ ...v, hasVoted: false })));
+  localStorage.setItem(CLOSED_KEY, "false");
+}
+export function castVote(voterAdmissionNo, candidateId) {
+  const votes = getVotes();
+  votes.push({ voterId: voterAdmissionNo, voterAdmissionNo, candidateId, at: new Date().toISOString() });
+  save(VOTES_KEY, votes);
+  save(VOTERS_KEY, getVoters().map(v => v.admissionNo === voterAdmissionNo ? { ...v, hasVoted: true } : v));
+  return { success: true };
+}
+export function addCandidate(c) { const list = getCandidates(); list.push({ id: Date.now().toString(), ...c }); save(CANDIDATES_KEY, list); return list; }
+export function deleteCandidate(id) { save(CANDIDATES_KEY, getCandidates().filter(c => c.id !== id)); }
+export function saveVoters(v) { save(VOTERS_KEY, v); }
+export function saveCandidates(c) { save(CANDIDATES_KEY, c); }
+export function saveVotes(v) { save(VOTES_KEY, v); }
+export function hasVoted(admissionNo) { const v = getVoterByAdmission(admissionNo); return !!v?.hasVoted; }
