@@ -1,4 +1,4 @@
-// Songea Boys - storage.js
+// Songea Boys - storage.js - Real: Candidate = Photo + Name + Class + Speech
 const VOTERS_KEY = "sb_voters";
 const CANDIDATES_KEY = "sb_candidates";
 const VOTES_KEY = "sb_votes";
@@ -6,27 +6,21 @@ const CLOSED_KEY = "sb_closed";
 const SESSION_KEY = "sb_session";
 
 const load = (k, def) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch { return def; } };
-const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) { alert("⚠️ Photo too big! Use a smaller photo."); } };
 
-const DEFAULT_CANDIDATES = [
-  { id: "c1", name: "Baraka Mushi", party: "Chama Cha Maendeleo", symbol: "🦁", position: "Head Prefect" },
-  { id: "c2", name: "Neema John", party: "Umoja Party", symbol: "🌟", position: "Head Prefect" },
-  { id: "c3", name: "David Paulo", party: "Wanafunzi Kwanza", symbol: "🦅", position: "Head Prefect" },
-  { id: "c4", name: "Grace Ayo", party: "Tumaini Party", symbol: "🌹", position: "Head Prefect" },
-];
 const DEFAULT_VOTERS = [
   { name: "Test Student", admissionNo: "SB/2024/001", dob: "2008-09-03", className: "Form 4A", form: "Form 4A", hasVoted: false },
   { name: "Demo Voter", admissionNo: "SB/2024/002", dob: "2009-01-15", className: "Form 4B", form: "Form 4B", hasVoted: false },
 ];
 
 export function initData() {
-  if (!localStorage.getItem(CANDIDATES_KEY)) save(CANDIDATES_KEY, DEFAULT_CANDIDATES);
+  if (localStorage.getItem(CANDIDATES_KEY) === null) save(CANDIDATES_KEY, []);
   if (!localStorage.getItem(VOTERS_KEY)) save(VOTERS_KEY, DEFAULT_VOTERS);
   if (!localStorage.getItem(VOTES_KEY)) save(VOTES_KEY, []);
   if (localStorage.getItem(CLOSED_KEY) === null) localStorage.setItem(CLOSED_KEY, "false");
 }
 export function getVoters() { return load(VOTERS_KEY, []); }
-export function getCandidates() { const c = load(CANDIDATES_KEY, []); return c.length ? c : DEFAULT_CANDIDATES; }
+export function getCandidates() { return load(CANDIDATES_KEY, []); }
 export function getVotes() { return load(VOTES_KEY, []); }
 export function getSession() {
   try {
@@ -96,7 +90,23 @@ export function castVote(voterAdmissionNo, candidateId) {
   save(VOTERS_KEY, getVoters().map(v => v.admissionNo === voterAdmissionNo ? { ...v, hasVoted: true } : v));
   return { success: true };
 }
-export function addCandidate(c) { const list = getCandidates(); list.push({ id: Date.now().toString(), ...c }); save(CANDIDATES_KEY, list); return list; }
+// --- CANDIDATES: Photo + Name + Class + Speech ONLY ---
+export function addCandidate({ name, form, className, speech, image, photo }) {
+  const list = getCandidates();
+  const nc = {
+    id: Date.now().toString(),
+    number: list.length + 1,
+    name: (name||"").trim(),
+    form: form || className || "Form 4A",
+    className: className || form || "Form 4A",
+    speech: speech || "",
+    image: image || photo || "",
+    photo: photo || image || "",
+    createdAt: new Date().toISOString(),
+    status: "Approved",
+  };
+  list.push(nc); save(CANDIDATES_KEY, list); return { success: true, candidate: nc };
+}
 export function deleteCandidate(id) { save(CANDIDATES_KEY, getCandidates().filter(c => c.id !== id)); }
 export function saveVoters(v) { save(VOTERS_KEY, v); }
 export function saveCandidates(c) { save(CANDIDATES_KEY, c); }
